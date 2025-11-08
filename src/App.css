@@ -21,21 +21,15 @@
 .tab {
   background-color: #005fa3;
   color: white;
-  border: none;
+  text-decoration: none;
   padding: 0.5rem 1rem;
   margin: 0 0.5rem;
-  cursor: pointer;
   border-radius: 5px;
   transition: background-color 0.2s;
 }
 
 .tab:hover {
   background-color: #004a80;
-}
-
-.tab.active {
-  background-color: #ffcc00;
-  color: #003366;
 }
 
 .main-content {
