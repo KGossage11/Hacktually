@@ -18,7 +18,7 @@ export const MapComponent: React.FC<MapComponentProps> = ({ data }) => {
   useEffect(() => {
     if (mapContainerRef.current && !mapRef.current) {
       // Initialize map only once
-      const map = L.map(mapContainerRef.current).setView(MERCED_COUNTY_CENTER, 9);
+      const map = L.map(mapContainerRef.current).setView(MERCED_COUNTY_CENTER, 15);
       mapRef.current = map;
 
       // Add a dark tile layer
