@@ -16,7 +16,7 @@ const App: React.FC = () => {
   useEffect(() => {
     // Simulate fetching data
     setTimeout(() => {
-      setAllCalls(generateMockCalls(200));
+      setAllCalls(generateMockCalls(500));
       setIsLoading(false);
     }, 1500);
   }, []);
