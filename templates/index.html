@@ -57,6 +57,68 @@
             border: 1px solid #9ca3af;
         }
     </style>
+    <!-- 
+    The key is now securely injected server-side by Jinja2 (from app.py) 
+    before the HTML is sent to the browser, using the single 'MAPS_API_KEY'.
+    -->
+    <script async defer
+        src="https://maps.googleapis.com/maps/api/js?key={{ maps_js_api_key }}&callback=initMap">
+    </script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Merced EMS Staging Optimization</h1>
+            <p>Real-time analysis combining historical risk and traffic speed.</p>
+        </header>
+        
+        <!-- View Toggles/Tabs -->
+        <div class="legend-container">
+            <button id="map-view-btn">Optimization Map</button>
+            <a href="/heatmap">
+                <button id="heatmap-view-btn">View Heatmap Context</button>
+            </a>
+        </div>
+        
+
+        <!-- Optimization Map View -->
+        <div id="map-view">
+            <div id="map"></div>
+
+            <div class="legend-container">
+                <div class="legend-item"><div class="legend-dot" style="background-color: red;"></div>Hospital (Destination)</div>
+                <div class="legend-item"><div class="legend-dot" style="background-color: blue;"></div>Potential Staging Site</div>
+                <div class="legend-item"><div class="legend-dot" style="background-color: green;"></div>Optimal Recommended Site</div>
+            </div>
+
+            <div class="input-area">
+                <label for="prediction-query" style="display: block; font-weight: bold; margin-bottom: 10px;">
+                    Enter Optimization Query:
+                </label>
+                <textarea id="prediction-query" placeholder="Example: Based on current traffic and high call volume near downtown, which staging site should Unit 1 occupy?"></textarea>
+                
+                <div style="text-align: center; margin-top: 15px;">
+                    <button id="submit-button">Get Optimal Staging Recommendation</button>
+                    <div id="loading-indicator" class="loading hidden">Calculating traffic and generating prediction...</div>
+                </div>
+            </div>
+
+            <div id="message-box" class="message-box hidden"></div>
+
+            <div class="result-area hidden" id="result-area">
+                <h2 style="font-size: 1.5em; color: #1e40af; margin-bottom: 10px;">Analysis Summary</h2>
+                <div id="result-output" style="white-space: pre-wrap;"></div>
+            </div>
+        </div>
+
+        <!-- Heatmap Context View (Simulating a separate page) -->
+        <div id="heatmap-view" class="hidden">
+            <h2 style="font-size: 1.5em; color: #1e40af; margin-bottom: 10px;">Current Historical Context Used for Analysis</h2>
+            <p>This data is managed by the backend (simulating a database/API retrieval) and informs the Gemini API's analysis. **The user no longer enters this data.**</p>
+            <textarea id="static-context-data" rows="15" readonly style="background-color: #eee; cursor: default;"></textarea>
+        </div>
+    </div>
+
     <script>
         // --- Global Variables ---
         let map;
@@ -320,11 +382,14 @@
                 class="px-6 py-2 rounded-l-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition duration-200">
                 Optimization Map
             </button>
-            <button id="heatmap-view-btn" 
-                class="px-6 py-2 rounded-r-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition duration-200">
-                View Context Data
-            </button>
+            <a href="/heatmap">
+                <button id="heatmap-view-btn" 
+                    class="px-6 py-2 rounded-r-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition duration-200">
+                    View Context Data
+                </button>
+            </a>
         </div>
+        
         
         <!-- Optimization Map View -->
         <div id="map-view">

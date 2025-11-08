@@ -8,7 +8,7 @@ from datetime import datetime
 # GEMINI_API_KEY is left blank as it's automatically supplied in the canvas environment.
 GEMINI_API_KEY = ""
 # Load the single shared Maps API Key from environment variables, now explicitly named 'MAP_API_KEY'.
-MAP_API_KEY = os.environ.get('MAP_API_KEY', 'KEY_NOT_SET_IN_ENVIRONMENT') 
+MAP_API_KEY = "os.environ.get('MAP_API_KEY', 'KEY_NOT_SET_IN_ENVIRONMENT')" 
 GEMINI_MODEL_NAME = "gemini-2.5-flash-preview-09-2025"
 GEMINI_API_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL_NAME}:generateContent?key={GEMINI_API_KEY}"
 MAPS_API_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
