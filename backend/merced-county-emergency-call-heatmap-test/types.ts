@@ -1,9 +1,4 @@
-
-export enum CallType { // severity/priority
-  // MEDICAL = 'MEDICAL',
-  // FIRE = 'FIRE',
-  // POLICE = 'POLICE',
-  // TRAFFIC = 'TRAFFIC',
+export enum CallType {
   HIGH = 'HIGH',
   LOW = 'LOW'
 }
@@ -13,7 +8,7 @@ export interface EmergencyCall {
   lat: number;
   lng: number;
   type: CallType;
-  // intensity: number;
+  intensity: number; // Re-enabled for heatmap
   timestamp: Date;
 }
 
@@ -21,4 +16,12 @@ export interface CallTypeInfo {
   type: CallType;
   label: string;
   color: string;
+}
+
+export interface Hotspot {
+  name: string;
+  lat: number;
+  lng: number;
+  weight: number;
+  highPriorityBias: number;
 }

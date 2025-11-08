@@ -3,178 +3,67 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Merced EMS Staging Map</title>
-    <!-- CSS is now included in the style block -->
+    <title>EMS Staging Optimization (Merced)</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
     <style>
+        /* Custom CSS for Map Container and Styling */
         body {
-            font-family: Arial, sans-serif;
-            background-color: #eef2f6;
-            color: #333;
-            margin: 0;
-            padding: 0;
+            font-family: 'Inter', sans-serif;
         }
         .container {
             max-width: 1200px;
-            margin: 20px auto;
-            padding: 20px;
-            background-color: #fff;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-        }
-        header {
-            text-align: center;
-            margin-bottom: 20px;
-        }
-        h1 {
-            color: #1e40af;
-            font-size: 2.5em;
         }
         #map {
-            height: 400px;
+            height: 500px; /* Fixed height for the map */
             width: 100%;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            border: 1px solid #ccc;
+            border-radius: 0.75rem; /* rounded-xl */
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.2);
         }
-        .input-area, .result-area {
-            padding: 20px;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            margin-bottom: 20px;
-            background-color: #f9f9f9;
+        /* Custom scrollbar styling for text areas */
+        textarea::-webkit-scrollbar {
+            width: 8px;
         }
-        textarea {
-            width: 100%;
-            padding: 10px;
-            border: 1px solid #ccc;
+        textarea::-webkit-scrollbar-thumb {
+            background-color: #4f46e5;
             border-radius: 4px;
-            resize: vertical;
-            min-height: 100px;
         }
-        button {
-            background-color: #3b82f6;
-            color: white;
-            padding: 10px 20px;
-            border: none;
-            border-radius: 20px;
-            cursor: pointer;
-            transition: background-color 0.3s;
-            font-weight: bold;
+        textarea::-webkit-scrollbar-track {
+            background: #1f2937;
         }
-        button:hover:not(:disabled) {
-            background-color: #2563eb;
-        }
-        button:disabled {
-            background-color: #93c5fd;
-            cursor: not-allowed;
-        }
-        .loading {
+        /* Map Legend Styling */
+        .legend-container {
             display: flex;
-            align-items: center;
             justify-content: center;
-            color: #3b82f6;
-            margin-top: 10px;
-        }
-        .hidden {
-            display: none;
-        }
-        .error {
-            color: #dc2626;
-            font-weight: bold;
-        }
-        .success {
-            color: #16a34a;
-            font-weight: bold;
-        }
-        .message-box {
-            text-align: center;
-            margin-top: 15px;
-            padding: 10px;
-            border-radius: 6px;
+            flex-wrap: wrap;
+            margin-top: 1rem;
+            gap: 1.5rem;
+            padding: 1rem;
+            background-color: #1f2937; /* gray-800 */
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
         }
         .legend-item {
             display: flex;
             align-items: center;
-            margin-bottom: 5px;
+            font-size: 0.9rem;
+            color: #d1d5db; /* gray-300 */
         }
         .legend-dot {
             width: 12px;
             height: 12px;
             border-radius: 50%;
-            margin-right: 8px;
-        }
-        .legend-container {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 20px;
-            margin-bottom: 20px;
-            justify-content: center;
+            margin-right: 0.5rem;
+            border: 1px solid #9ca3af;
         }
     </style>
-    <!-- 
-    The key is now securely injected server-side by Jinja2 (from app.py) 
-    before the HTML is sent to the browser, using the single 'MAPS_API_KEY'.
-    -->
-    <script async defer
-        src="https://maps.googleapis.com/maps/api/js?key={{ maps_js_api_key }}&callback=initMap">
-    </script>
-</head>
-<body>
-    <div class="container">
-        <header>
-            <h1>Merced EMS Staging Optimization</h1>
-            <p>Real-time analysis combining historical risk and traffic speed.</p>
-        </header>
-        
-        <!-- View Toggles/Tabs -->
-        <div class="legend-container">
-            <button id="map-view-btn">Optimization Map</button>
-            <button id="heatmap-view-btn">View Heatmap Context</button>
-        </div>
-
-        <!-- Optimization Map View -->
-        <div id="map-view">
-            <div id="map"></div>
-
-            <div class="legend-container">
-                <div class="legend-item"><div class="legend-dot" style="background-color: red;"></div>Hospital (Destination)</div>
-                <div class="legend-item"><div class="legend-dot" style="background-color: blue;"></div>Potential Staging Site</div>
-                <div class="legend-item"><div class="legend-dot" style="background-color: green;"></div>Optimal Recommended Site</div>
-            </div>
-
-            <div class="input-area">
-                <label for="prediction-query" style="display: block; font-weight: bold; margin-bottom: 10px;">
-                    Enter Optimization Query:
-                </label>
-                <textarea id="prediction-query" placeholder="Example: Based on current traffic and high call volume near downtown, which staging site should Unit 1 occupy?"></textarea>
-                
-                <div style="text-align: center; margin-top: 15px;">
-                    <button id="submit-button">Get Optimal Staging Recommendation</button>
-                    <div id="loading-indicator" class="loading hidden">Calculating traffic and generating prediction...</div>
-                </div>
-            </div>
-
-            <div id="message-box" class="message-box hidden"></div>
-
-            <div class="result-area hidden" id="result-area">
-                <h2 style="font-size: 1.5em; color: #1e40af; margin-bottom: 10px;">Analysis Summary</h2>
-                <div id="result-output" style="white-space: pre-wrap;"></div>
-            </div>
-        </div>
-
-        <!-- Heatmap Context View (Simulating a separate page) -->
-        <div id="heatmap-view" class="hidden">
-            <h2 style="font-size: 1.5em; color: #1e40af; margin-bottom: 10px;">Current Historical Context Used for Analysis</h2>
-            <p>This data is managed by the backend (simulating a database/API retrieval) and informs the Gemini API's analysis. **The user no longer enters this data.**</p>
-            <textarea id="static-context-data" rows="15" readonly style="background-color: #eee; cursor: default;"></textarea>
-        </div>
-    </div>
-
     <script>
         // --- Global Variables ---
         let map;
-        const hospitalLocation = { lat: 37.3106, lng: -120.4631 }; // Mercy Medical Center Merced coordinates
-        
+        // UPDATED HOSPITAL LOCATION
+        const hospitalLocation = { lat: 37.339851741440135, lng: -120.46727960338777 }; 
+        const HOSPITAL_DESTINATION = "Mercy Medical Center Merced, 333 Mercy Ave, Merced, CA 95340";
+
         // Hypothetical staging site data (mirrors backend for front-end visualization)
         const stagingSites = {
             "North Campus Site": { lat: 37.3320, lng: -120.4700, address: "1200 E Yosemite Ave" }, 
@@ -184,107 +73,167 @@
         };
         const markers = {}; // To store map markers
 
+        // Define the bounds for Merced City to restrict panning and zooming
+        // Bounds have been slightly expanded to be LESS RESTRICTIVE
+        const MERCED_BOUNDS = {
+            north: 37.40,  // Expanded North
+            south: 37.20,  // Expanded South
+            west: -120.60, // Expanded West
+            east: -120.30, // Expanded East
+        };
+
+        // Map style to hide clutter like restaurants and POIs
+        const mapStyle = [
+            { featureType: "poi", stylers: [{ visibility: "off" }] },
+            { featureType: "transit", stylers: [{ visibility: "off" }] },
+            { featureType: "landscape.man_made", elementType: "labels", stylers: [{ visibility: "off" }] },
+            { featureType: "administrative.land_parcel", stylers: [{ visibility: "off" }] }
+        ];
+
+
         // --- Maps API Functions ---
         window.initMap = function() {
+            // Ensure map view is visible before initializing the map
+            document.getElementById('map-view').classList.remove('hidden');
+
+            const bounds = new google.maps.LatLngBounds();
+
             map = new google.maps.Map(document.getElementById("map"), {
                 center: hospitalLocation,
                 zoom: 12,
+                styles: mapStyle, 
+                // --- RESTRICTION AND MINZOOM ---
+                restriction: {
+                    latLngBounds: MERCED_BOUNDS,
+                    strictBounds: true, 
+                },
+                minZoom: 11, 
+                // ------------------------------------
             });
             
             // 1. Hospital Marker (Red)
             markers['hospital'] = new google.maps.Marker({
                 position: hospitalLocation,
                 map: map,
+                title: HOSPITAL_DESTINATION,
                 icon: {
-                    url: "http://maps.google.com/mapfiles/ms/icons/red-dot.png"
-                },
-                title: 'Hospital Destination (Mercy Medical Center)'
-            });
-
-            // 2. Initial Staging Site Markers (Blue)
-            for (const site in stagingSites) {
-                markers[site] = new google.maps.Marker({
-                    position: stagingSites[site],
-                    map: map,
-                    icon: {
-                        url: "http://maps.google.com/mapfiles/ms/icons/blue-dot.png"
-                    },
-                    title: site
-                });
-            }
-        };
-
-        function updateOptimalMarker(optimalSiteName) {
-            // Reset all staging markers to blue
-            for (const site in stagingSites) {
-                if (markers[site]) {
-                    markers[site].setIcon({ url: "http://maps.google.com/mapfiles/ms/icons/blue-dot.png" });
+                    url: 'http://maps.google.com/mapfiles/ms/icons/red-dot.png'
                 }
-            }
+            });
+            bounds.extend(hospitalLocation);
 
-            // Set the optimal marker to green
-            if (markers[optimalSiteName]) {
-                markers[optimalSiteName].setIcon({ url: "http://maps.google.com/mapfiles/ms/icons/green-dot.png" });
-                
-                // Pan map to the optimal site for visual confirmation
-                map.panTo(markers[optimalSiteName].getPosition());
+            // 2. Staging Site Markers (Blue)
+            for (const siteName in stagingSites) {
+                const siteCoords = stagingSites[siteName];
+
+                markers[siteName] = new google.maps.Marker({
+                    position: siteCoords,
+                    map: map,
+                    title: siteName + ' (' + siteCoords.address + ')',
+                    icon: {
+                        url: 'http://maps.google.com/mapfiles/ms/icons/blue-dot.png'
+                    }
+                });
+                bounds.extend(siteCoords);
             }
+            
+            // 3. Fit map to include all markers
+            map.fitBounds(bounds);
         }
+        
+        // --- UI and Prediction Functions (Optimized and Combined) ---
 
-        // --- UI and Prediction Functions (Same as previous, adapted for new layout) ---
         function showMessage(message, type = 'error') {
             const messageBox = document.getElementById('message-box');
             messageBox.textContent = message;
-            messageBox.className = 'message-box transition duration-300 ease-in-out';
-            messageBox.classList.remove('hidden', 'error', 'success');
             
+            let classes = 'p-3 rounded-lg text-center font-semibold mt-4 shadow-lg transition duration-300 ease-in-out';
             if (type === 'error') {
-                messageBox.classList.add('error', 'bg-red-100', 'border-red-400');
+                classes += ' bg-red-700 text-white';
             } else if (type === 'success') {
-                messageBox.classList.add('success', 'bg-green-100', 'border-green-400');
+                classes += ' bg-green-600 text-white';
             } else {
-                messageBox.classList.add('bg-blue-100', 'border-blue-400');
+                classes += ' bg-blue-600 text-white';
             }
+            messageBox.className = classes;
 
             setTimeout(() => {
-                messageBox.classList.add('hidden');
-            }, 8000);
+                messageBox.textContent = '';
+                messageBox.className = 'mt-4';
+            }, 5000);
+        }
+
+        function formatPrediction(text) {
+            let html = text.replace(/\n/g, '<br>');
+            // Highlight the recommended staging site name
+            html = html.replace(/Recommended Staging Site:\s*([^<]*)/i, 
+                '<div class="text-2xl font-bold text-green-400 mb-4 mt-2">Recommended Staging Site: $1</div>');
+            return html;
         }
 
         function extractOptimalSite(predictionText) {
-            // Regex to find the site name right after the mandatory starting phrase
             const match = predictionText.match(/Recommended Staging Site:\s*(.*?)(?:\n|$)/i);
             return match ? match[1].trim() : null;
+        }
+
+        function resetMarkerColors() {
+             // Reset all staging site markers back to blue
+            for (const siteName in stagingSites) {
+                 if (markers[siteName]) {
+                    markers[siteName].setIcon({
+                        url: 'http://maps.google.com/mapfiles/ms/icons/blue-dot.png'
+                    });
+                }
+            }
+        }
+        
+        function updateMapPrediction(predictionText) {
+            const recommendedSiteName = extractOptimalSite(predictionText);
+            
+            resetMarkerColors();
+            
+            if (recommendedSiteName && markers[recommendedSiteName]) {
+                markers[recommendedSiteName].setIcon({
+                    url: 'http://maps.google.com/mapfiles/ms/icons/green-dot.png'
+                });
+                // Open an InfoWindow on the recommended site
+                const infoWindow = new google.maps.InfoWindow({
+                    content: `<strong>Optimal Site: ${recommendedSiteName}</strong>`
+                });
+                infoWindow.open(map, markers[recommendedSiteName]);
+            } else {
+                console.error("Could not parse or find recommended site name in map markers.");
+            }
         }
 
         async function predictAmbulancePlacement() {
             const predictionQuery = document.getElementById('prediction-query').value;
             const resultOutput = document.getElementById('result-output');
-            const resultArea = document.getElementById('result-area');
             const submitButton = document.getElementById('submit-button');
             const loadingIndicator = document.getElementById('loading-indicator');
-
+            
             if (!predictionQuery.trim()) {
-                showMessage("Please provide a Specific Optimization Query.", 'error');
+                showMessage("Please provide a specific Prediction Query.", 'error');
                 return;
             }
 
+            // Reset marker colors before new prediction
+            resetMarkerColors();
+            
             // Show loading state and disable button
-            resultOutput.textContent = '';
-            resultArea.classList.add('hidden');
+            resultOutput.innerHTML = '';
+            document.getElementById('result-area').classList.add('hidden');
             submitButton.disabled = true;
             loadingIndicator.classList.remove('hidden');
-            updateOptimalMarker(null); // Reset markers
 
             try {
-                // NOTE: context_data is sent as an empty string; the backend now sources this data internally.
                 const response = await fetch('/predict', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                     },
                     body: JSON.stringify({
-                        context_data: "", 
+                        context_data: "Historical context is sourced from backend database.", // Context data is now hardcoded in the backend
                         prediction_query: predictionQuery
                     })
                 });
@@ -292,28 +241,21 @@
                 const data = await response.json();
 
                 if (response.ok) {
-                    const predictionText = data.prediction;
-                    resultOutput.innerHTML = predictionText.replace(/\n/g, '<br>');
-                    resultArea.classList.remove('hidden');
-                    
-                    const optimalSiteName = extractOptimalSite(predictionText);
-                    if (optimalSiteName && stagingSites[optimalSiteName]) {
-                        updateOptimalMarker(optimalSiteName);
-                        showMessage(`Optimal Site (${optimalSiteName}) highlighted on the map!`, 'success');
-                    } else {
-                        showMessage("Prediction generated, but could not identify a valid optimal site to map. Check result text.", 'error');
-                    }
+                    resultOutput.innerHTML = formatPrediction(data.prediction);
+                    document.getElementById('result-area').classList.remove('hidden');
+                    updateMapPrediction(data.prediction);
+                    showMessage("Prediction generated successfully!", 'success');
                 } else {
-                    const errorMsg = data.error || "Unknown server error.";
+                    const errorMsg = data.error || "Unknown error occurred on the server.";
                     showMessage(`Prediction Failed: ${errorMsg}`, 'error');
-                    resultOutput.innerHTML = `<p class="error">Error Details: ${errorMsg}</p>`;
-                    resultArea.classList.remove('hidden');
+                    resultOutput.innerHTML = `<p class="text-red-400 font-semibold">Error Details: ${errorMsg}</p>`;
+                    document.getElementById('result-area').classList.remove('hidden');
                 }
 
             } catch (e) {
                 showMessage(`Network or system error: ${e.message}`, 'error');
-                resultOutput.innerHTML = `<p class="error">Critical error: ${e.message}</p>`;
-                resultArea.classList.remove('hidden');
+                resultOutput.innerHTML = `<p class="text-red-400 font-semibold">Critical error communicating with the server.</p>`;
+                document.getElementById('result-area').classList.add('hidden');
             } finally {
                 // Restore state
                 submitButton.disabled = false;
@@ -330,29 +272,128 @@
             const mapViewBtn = document.getElementById('map-view-btn');
             const heatmapViewBtn = document.getElementById('heatmap-view-btn');
             const staticContextData = document.getElementById('static-context-data');
+            const resultArea = document.getElementById('result-area');
 
-            // Set the content of the static context area based on what the backend uses
+            // Initial context data display
             staticContextData.value = "Current Historical Context:\n\nHigh risk zone 1: Near Highway 99/Yosemite Ave intersection.\nHigh risk zone 2: Downtown core.\nMedium risk: Area surrounding UC Merced.\nLow risk: Eastern residential areas.\nPopulation Density: Highest in the Downtown and Southern sectors.\n\n(This data is hardcoded in 'backend/api_service.py' and is automatically included in the AI analysis.)";
 
+            // Event listeners for view switching
             mapViewBtn.addEventListener('click', () => {
                 mapView.classList.remove('hidden');
                 heatmapView.classList.add('hidden');
-                mapViewBtn.style.backgroundColor = '#1e40af';
-                heatmapViewBtn.style.backgroundColor = '#3b82f6';
+                mapViewBtn.classList.add('bg-indigo-700');
+                heatmapViewBtn.classList.remove('bg-indigo-700');
+                
+                // Force map resize/recenter when switching back to the map view
+                if (map) {
+                    google.maps.event.trigger(map, 'resize');
+                    map.fitBounds(map.getBounds());
+                }
             });
 
             heatmapViewBtn.addEventListener('click', () => {
                 mapView.classList.add('hidden');
                 heatmapView.classList.remove('hidden');
-                heatmapViewBtn.style.backgroundColor = '#1e40af';
-                mapViewBtn.style.backgroundColor = '#3b82f6';
+                heatmapViewBtn.classList.add('bg-indigo-700');
+                mapViewBtn.classList.remove('bg-indigo-700');
             });
+            
+            // Set initial button state and visibility
+            mapViewBtn.classList.add('bg-indigo-700');
+            heatmapView.classList.add('hidden');
+            mapView.classList.remove('hidden');
+            resultArea.classList.add('hidden');
 
-            // Set initial button state
-            mapViewBtn.style.backgroundColor = '#1e40af';
         });
+    </script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen font-sans">
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold text-indigo-400">Merced EMS Staging Optimizer</h1>
+            <p class="text-gray-400 mt-2 text-lg">Predictive Analytics for Ambulance Placement using Gemini API</p>
+        </header>
 
-        // Initialize map on script load via callback=initMap parameter in the Maps API script tag
+        <!-- View Toggles/Tabs -->
+        <div class="flex justify-center mb-6">
+            <button id="map-view-btn" 
+                class="px-6 py-2 rounded-l-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition duration-200">
+                Optimization Map
+            </button>
+            <button id="heatmap-view-btn" 
+                class="px-6 py-2 rounded-r-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition duration-200">
+                View Context Data
+            </button>
+        </div>
+        
+        <!-- Optimization Map View -->
+        <div id="map-view">
+            <!-- Map and Legend -->
+            <div class="mb-8">
+                <div id="map"></div>
+
+                <div class="legend-container">
+                    <div class="legend-item"><div class="legend-dot" style="background-color: red;"></div>Hospital (Destination)</div>
+                    <div class="legend-item"><div class="legend-dot" style="background-color: blue;"></div>Potential Staging Site</div>
+                    <div class="legend-item"><div class="legend-dot" style="background-color: green;"></div>Optimal Recommended Site</div>
+                </div>
+            </div>
+
+            <!-- Main Input Grid -->
+            <div class="bg-gray-800 p-6 rounded-xl shadow-2xl mb-8">
+                <label for="prediction-query" class="block text-xl font-bold mb-3 text-indigo-300">
+                    Enter Optimization Query:
+                </label>
+                <textarea id="prediction-query" rows="5" 
+                    class="w-full bg-gray-700 text-gray-200 border border-gray-600 rounded-lg p-3 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-none"
+                    placeholder="Example: Which single staging site provides the best coverage, considering the current high traffic near downtown?"></textarea>
+                <p class="text-sm text-gray-500 mt-2">What question should the expert analyst (Gemini) answer using the provided data and the calculated traffic times?</p>
+            </div>
+
+            <!-- Submission and Status -->
+            <div class="flex flex-col items-center mb-8">
+                <button id="submit-button" 
+                    class="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xl rounded-full shadow-lg transition duration-300 ease-in-out transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed">
+                    Get Optimal Staging Recommendation
+                </button>
+                
+                <div id="loading-indicator" class="mt-4 hidden flex items-center text-indigo-400 font-semibold">
+                    <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Calculating real-time traffic and generating prediction...
+                </div>
+                
+                <!-- Custom Message Box for Errors/Success -->
+                <div id="message-box" class="mt-4"></div>
+            </div>
+            
+            <!-- Results Area -->
+            <section class="bg-gray-800 p-6 rounded-xl shadow-2xl" id="result-area">
+                <h2 class="text-2xl font-bold mb-4 text-green-400">Prediction Results</h2>
+                <div id="result-output" class="min-h-[100px] bg-gray-900 p-4 rounded-lg text-gray-300 whitespace-pre-wrap">
+                    The optimal ambulance staging site recommendation will appear here after analysis.
+                </div>
+            </section>
+        </div>
+
+        <!-- Heatmap Context View (Simulating a separate page) -->
+        <div id="heatmap-view" class="p-6 bg-gray-800 rounded-xl shadow-2xl">
+            <h2 class="text-2xl font-bold text-indigo-300 mb-4">Current Historical Context Used for Analysis</h2>
+            <p class="text-gray-400 mb-4">This data informs the expert analysis and includes key risk zones and demographic data for Merced.</p>
+            <textarea id="static-context-data" rows="15" readonly 
+                class="w-full bg-gray-900 text-gray-300 border border-gray-700 rounded-lg p-3 outline-none cursor-default resize-none"></textarea>
+        </div>
+
+        <!-- Hospital Info Footer (For Context) -->
+        <footer class="mt-8 text-center text-sm text-gray-600">
+            * Map boundaries are restricted to the Merced City area (slightly expanded for smoother interaction). All real-time traffic calculations are directed to the primary destination: Mercy Medical Center Merced.
+        </footer>
+    </div>
+    <!-- Load Google Maps JavaScript API -->
+    <script async defer
+        src="https://maps.googleapis.com/maps/api/js?key={{ maps_js_api_key }}&callback=initMap">
     </script>
 </body>
 </html>
