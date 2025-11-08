@@ -1,278 +1,54 @@
 .App {
+  font-family: Arial, sans-serif;
   text-align: center;
 }
 
-.App-logo {
-  height: 40vmin;
-  pointer-events: none;
-}
-
-.form-pink-background {
-  background-color: rgb(255, 204, 245);
-  height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.form-justpink-background {
-  background-color: rgb(255, 204, 245);
-  height: 100vh;
-}
-
-.form-pink2-background {
-  background-color: rgb(255, 204, 245);
-  height: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.form-green-background {
-  background-color: rgb(197, 255, 201);
-  height: 100%;
-  display: flex;
-  justify-content: center;
-
-}
-
-.lobby-container{
-  background-color: rgb(255, 204, 245);
-  height: 100vh;
-  display: flex;
-  overflow: hidden;
-  justify-content: center;
-
-}
-
-
-  /* flex-direction: column; */
-
-  
-
-
-@keyframes fade {
-  to {
-    opacity: 1;
-  }
-}
-
-.login-container {
-  width: 100%;
-  max-width: 400px;
-  background-color: white;
-  border-radius: 12px;
-  padding: 30px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-  text-align: center;
-  margin: 20px;
-  opacity: 0;
-  animation: fade 1s ease-in forwards;
-  animation: fade 1s ease-out forwards;
-}
-
-.form-container {
-  width: 100%;
-  max-width: 400px;
-  background-color: white;
-  border-radius: 12px;
-  padding: 30px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-  text-align: center;
-  margin: 20px;
-  opacity: 0;
-  animation: fade 1s ease-in forwards;
-  animation: fade 1s ease-out forwards;
-}
-
-form label {
-  display: block;
-  margin-bottom: 8px;
-  font-weight: bold;
-  color: #555;
-}
-
-form input, form select, form button {
-  width: 100%;
-  padding: 12px;
-  margin-bottom: 18px;
-  border-radius: 8px;
-  border: 1px solid #ddd; 
-  font-size: 16px;
-  box-sizing: border-box;
-  background-color: #f9f9f9;
-}
-
-form button {
-  background-color: #ff4ee7;
+.app-header {
+  background-color: #007acc;
   color: white;
-  font-size: 16px;
-  font-weight: bold;
-  border: none;
-  cursor: pointer;
-  transition: background-color 0.3s ease;
-  padding: 12px;
-  border-radius: 8px;
+  padding: 1rem;
 }
 
-form button:hover {
-  background-color: #83196e;
-}
-
-
-@media (prefers-reduced-motion: no-preference) {
-  .App-logo {
-    animation: App-logo-spin infinite 20s linear;
-  }
-}
-
-.App-header {
-  background-color: #282c34;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  font-size: calc(10px + 2vmin);
-  color: white;
-}
-
-
-
-.App-link {
-  color: #61dafb;
-}
-
-@keyframes App-logo-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-html, body, #root{
-  height: 100%;
+.app-title {
   margin: 0;
-  padding: 0;
-  /* overflow: hidden; */
-}
-.whiteboardFull {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  padding: 0px;
-  background-color: #ffbbee;
+  font-size: 2rem;
 }
 
-
-
-
-.controls {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 10px;
-  align-items: center;
+.tab-bar {
+  margin-top: 1rem;
 }
 
-
-.canvas canvas {
-  width: 800px;
-  height: 600px;
-  border: 1px solid #ccc;
-  background: #fff;
-  overflow: hidden;
-}
-
-
-.undo img {
+.tab {
+  background-color: #005fa3;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  margin: 0 0.5rem;
   cursor: pointer;
-  transition: transform 0.2s;
-  margin: 2px;
+  border-radius: 5px;
+  transition: background-color 0.2s;
 }
 
-.undo.active {
-  border: 2px solid black;
+.tab:hover {
+  background-color: #004a80;
 }
 
+.tab.active {
+  background-color: #ffcc00;
+  color: #003366;
+}
 
-.controls {
+.main-content {
+  padding: 2rem;
+}
+
+.heatmap {
+  background-color: #f0f0f0;
+  height: 300px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 20px;
-  padding: 10px 20px;
-  background-color: #ffdce9;
-  border-radius: 12px;
-  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-  margin: 20px auto;
-  width: fit-content;
-}
-
-.vertical {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-}
-
-.join-section{
-  width: 100%;
-  max-width: 400px;
-  background-color: rgb(255, 170, 244);
-  border-radius: 12px;
-  padding: 30px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
-  text-align: center;
-  margin: 20px;
-  opacity: 0;
-  animation: fade 1s ease-in forwards;
-  animation: fade 1s ease-out forwards;
-  /* height: 280px; */
-}
-
-.regular {
-  background-color: #ff4ee7;
-  color: white;
-  font-size: 16px;
-  font-weight: bold;
-  border: none;
-  cursor: pointer;
-  transition: background-color 0.3s ease;
-  padding: 12px;
-  border-radius: 8px;
-}
-
-.regular:hover {
-  background-color: #83196e;
-}
-
-.input_code {
-  width: 100%;
-  padding: 12px;
-  margin-bottom: 18px;
-  border-radius: 8px;
-  border: 1px solid #ddd; 
-  font-size: 16px;
-  box-sizing: border-box;
-  background-color: #f9f9f9;
-}
-
-.player-list {
-  list-style-type: none;
-  padding: 0;
-  text-align: center;
-}
-
-.player-item {
-  margin: 8px auto;
-  padding: 10px;
-  background-color: #ff71fd;
-  border-radius: 6px;
-  width: 200px;
-  font-weight: bold;
-}
-
-.spacing{
-  gap: 10px;
+  font-size: 1.5rem;
+  border: 2px dashed #ccc;
+  border-radius: 10px;
 }
