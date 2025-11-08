@@ -1,4 +1,3 @@
-
 import React, { useEffect, useRef } from 'react';
 import type { EmergencyCall } from '../types';
 import { MERCED_COUNTY_CENTER } from '../constants';
@@ -18,7 +17,7 @@ export const MapComponent: React.FC<MapComponentProps> = ({ data }) => {
   useEffect(() => {
     if (mapContainerRef.current && !mapRef.current) {
       // Initialize map only once
-      const map = L.map(mapContainerRef.current).setView(MERCED_COUNTY_CENTER, 15);
+      const map = L.map(mapContainerRef.current).setView(MERCED_COUNTY_CENTER, 12);
       mapRef.current = map;
 
       // Add a dark tile layer
@@ -31,9 +30,16 @@ export const MapComponent: React.FC<MapComponentProps> = ({ data }) => {
       // Initialize heat layer
       // @ts-ignore - L.heatLayer is a plugin
       const heatLayer = L.heatLayer([], {
-        radius: 5,
-        maxZoom: 12,
-        gradient: {1.0: 'red' }
+        radius: 25,
+        blur: 15,
+        maxZoom: 17,
+        max: 1.0,
+        gradient: {
+          0.4: 'blue',
+          0.6: 'yellow',
+          0.8: 'orange',
+          1.0: 'red'
+        }
       }).addTo(map);
       heatLayerRef.current = heatLayer;
     }

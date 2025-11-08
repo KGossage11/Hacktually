@@ -1,39 +1,59 @@
-
 import { EmergencyCall, CallType } from '../types';
-import { MERCED_COUNTY_BOUNDS } from '../constants';
-
-const callTypes = [CallType.HIGH, CallType.LOW]; // change to severity/priority
-// High, Low - keep it simple
+import { HOTSPOTS, SIGMA_DEVIATION } from '../constants';
 
 function getRandomNumber(min: number, max: number): number {
   return Math.random() * (max - min) + min;
 }
 
-function getRandomElement<T,>(arr: T[]): T {
-  var a = getRandomNumber(0,10);
-  if (a >= 8){
-    return arr[0];
+function getRandomGaussian(mean: number, stdDev: number): number {
+  // Uses the Central Limit Theorem approximation
+  let rand = 0;
+  for (let i = 0; i < 6; i += 1) {
+    rand += Math.random();
   }
-  else{
-    return arr[1];
-  }
-  // return arr[Math.floor(Math.random() * arr.length)];
+  return mean + stdDev * (rand / 6 - 0.5) * 5; 
 }
 
-export function generateMockCalls(count: number): EmergencyCall[] {
+export const getWeightedRandomHotspot = () => {
+  let rand: number = Math.random();
+  let cumulativeWeight: number = 0;
+  
+  for (const hotspot of HOTSPOTS) {
+    cumulativeWeight += hotspot.weight;
+    if (rand < cumulativeWeight) {
+      return hotspot;
+    }
+  }
+  
+  return HOTSPOTS[HOTSPOTS.length - 1]; 
+};
+
+export const generateMockCalls = (count: number): EmergencyCall[] => {
   const calls: EmergencyCall[] = [];
-  const { minLat, maxLat, minLng, maxLng } = MERCED_COUNTY_BOUNDS;
 
   for (let i = 0; i < count; i++) {
+    const hotspot = getWeightedRandomHotspot();
+    
+    // Generate clustered coordinates around the hotspot
+    const lat = getRandomGaussian(hotspot.lat, SIGMA_DEVIATION);
+    const lng = getRandomGaussian(hotspot.lng, SIGMA_DEVIATION);
+
+    // Determine priority based on the hotspot's bias
+    const isHighPriority = Math.random() < hotspot.highPriorityBias;
+    const callType = isHighPriority ? CallType.HIGH : CallType.LOW;
+    
+    // Intensity for heatmap (high priority = more intense)
+    const intensity = isHighPriority ? 0.8 : 0.4;
+
     calls.push({
-      id: `call-${i}-${Date.now()}`,
-      lat: getRandomNumber(minLat, maxLat),
-      lng: getRandomNumber(minLng, maxLng),
-      type: getRandomElement(callTypes),
-      // intensity: getRandomNumber(0.2, 1.0),
-      timestamp: new Date(Date.now() - Math.random() * 1000 * 60 * 60 * 24 * 7), // within the last week
+      id: `call-${i}-${Math.random()}`, // Fixed: use Math.random() instead of Date.now()
+      lat: lat,
+      lng: lng,
+      type: callType,
+      intensity: intensity, 
+      timestamp: new Date(Date.now() - Math.random() * 1000 * 60 * 60 * 24 * 7),
     });
   }
 
   return calls;
-}
+};
