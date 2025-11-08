@@ -2,7 +2,7 @@
 import { EmergencyCall, CallType } from '../types';
 import { MERCED_COUNTY_BOUNDS } from '../constants';
 
-const callTypes = [CallType.MEDICAL, CallType.FIRE, CallType.POLICE, CallType.TRAFFIC]; // change to severity/priority
+const callTypes = [CallType.HIGH, CallType.LOW]; // change to severity/priority
 // High, Low - keep it simple
 
 function getRandomNumber(min: number, max: number): number {

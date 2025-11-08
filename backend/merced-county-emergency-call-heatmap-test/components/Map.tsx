@@ -31,10 +31,9 @@ export const MapComponent: React.FC<MapComponentProps> = ({ data }) => {
       // Initialize heat layer
       // @ts-ignore - L.heatLayer is a plugin
       const heatLayer = L.heatLayer([], {
-        radius: 25,
-        blur: 15,
+        radius: 5,
         maxZoom: 12,
-        gradient: { 0.2: 'blue', 0.4: 'lime', 0.8: 'yellow', 1.0: 'red' }
+        gradient: {1.0: 'red' }
       }).addTo(map);
       heatLayerRef.current = heatLayer;
     }
