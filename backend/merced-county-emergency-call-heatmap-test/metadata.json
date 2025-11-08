@@ -1,0 +1,5 @@
+{
+  "name": "Merced County Emergency Call Heatmap Test",
+  "description": "A web application that visualizes real-world emergency call data for Merced County, California, using an interactive heatmap. Users can filter calls by type to observe patterns and concentrations of incidents.",
+  "requestFramePermissions": []
+}
