@@ -1,5 +1,5 @@
 import { EmergencyCall, CallType } from '../types';
-import { HOTSPOTS, SIGMA_DEVIATION } from '../constants';
+import { HOTSPOTS, HOTSPOTS_NIGHT, SIGMA_DEVIATION } from '../constants';
 
 function getRandomNumber(min: number, max: number): number {
   return Math.random() * (max - min) + min;
@@ -15,17 +15,24 @@ function getRandomGaussian(mean: number, stdDev: number): number {
 }
 
 export const getWeightedRandomHotspot = () => {
+  // Check if it's nighttime (7pm - 5am)
+  const currentHour = new Date().getHours();
+  const isNight = currentHour >= 19 || currentHour < 5;
+  
+  // Use appropriate hotspot set
+  const hotspots = isNight ? HOTSPOTS_NIGHT : HOTSPOTS;
+  
   let rand: number = Math.random();
   let cumulativeWeight: number = 0;
   
-  for (const hotspot of HOTSPOTS) {
+  for (const hotspot of hotspots) {
     cumulativeWeight += hotspot.weight;
     if (rand < cumulativeWeight) {
       return hotspot;
     }
   }
   
-  return HOTSPOTS[HOTSPOTS.length - 1]; 
+  return hotspots[hotspots.length - 1]; 
 };
 
 export const generateMockCalls = (count: number): EmergencyCall[] => {

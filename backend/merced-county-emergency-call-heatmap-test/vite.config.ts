@@ -5,19 +5,40 @@ import react from '@vitejs/plugin-react';
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     return {
+      // IMPORTANT: Set base path to match Flask route
+      base: '/heatmap/',
+      
       server: {
         port: 3000,
         host: '0.0.0.0',
+        // Optional: Proxy API calls during development
+        proxy: {
+          '/api': {
+            target: 'http://localhost:5000',
+            changeOrigin: true,
+          }
+        }
       },
+      
       plugins: [react()],
+      
       define: {
         'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
         'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY)
       },
+      
       resolve: {
         alias: {
           '@': path.resolve(__dirname, '.'),
         }
+      },
+      
+      build: {
+        outDir: 'dist',
+        // Generate source maps for easier debugging
+        sourcemap: true,
+        // Ensure assets are properly referenced
+        assetsDir: 'assets',
       }
     };
 });

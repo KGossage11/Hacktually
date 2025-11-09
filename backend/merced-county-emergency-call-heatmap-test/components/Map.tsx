@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { EmergencyCall } from '../types';
 import { MERCED_COUNTY_CENTER } from '../constants';
 
@@ -9,7 +9,7 @@ interface MapComponentProps {
   data: EmergencyCall[];
 }
 
-export const MapComponent: React.FC<MapComponentProps> = ({ data }) => {
+export const MapComponent = ({ data }: MapComponentProps) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const heatLayerRef = useRef<any>(null);

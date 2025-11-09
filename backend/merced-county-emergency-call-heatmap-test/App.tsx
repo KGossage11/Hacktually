@@ -1,9 +1,7 @@
-
 import React, { useState, useEffect, useMemo } from 'react';
 import { Header } from './components/Header';
 import { MapComponent } from './components/Map';
 import { FilterControls } from './components/FilterControls';
-import { generateMockCalls } from './services/callDataService';
 import { EmergencyCall, CallType } from './types';
 import { CALL_TYPES_INFO } from './constants';
 import { LoadingSpinner } from './components/LoadingSpinner';
@@ -14,11 +12,17 @@ const App: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Simulate fetching data
-    setTimeout(() => {
-      setAllCalls(generateMockCalls(500));
-      setIsLoading(false);
-    }, 1500);
+    // Fetch data from Flask API
+    fetch('/api/calls')
+      .then(res => res.json())
+      .then(data => {
+        setAllCalls(data);
+        setIsLoading(false);
+      })
+      .catch(err => {
+        console.error('Error fetching calls:', err);
+        setIsLoading(false);
+      });
   }, []);
 
   const filteredCalls = useMemo(() => {
@@ -33,20 +37,20 @@ const App: React.FC = () => {
       <Header />
       <main className="flex-grow flex flex-col md:flex-row relative">
         <div className="absolute top-4 left-1/2 -translate-x-1/2 md:left-4 md:translate-x-0 z-[1000] w-full md:w-auto px-4 md:px-0">
-            <FilterControls
-                callTypes={CALL_TYPES_INFO}
-                activeFilter={activeFilter}
-                setActiveFilter={setActiveFilter}
-            />
+          <FilterControls
+            callTypes={CALL_TYPES_INFO}
+            activeFilter={activeFilter}
+            setActiveFilter={setActiveFilter}
+          />
         </div>
         <div className="flex-grow relative">
-            {isLoading ? (
-                <div className="absolute inset-0 flex items-center justify-center bg-gray-800 z-10">
-                   <LoadingSpinner />
-                </div>
-            ) : (
-                <MapComponent data={filteredCalls} />
-            )}
+          {isLoading ? (
+            <div className="absolute inset-0 flex items-center justify-center bg-gray-800 z-10">
+              <LoadingSpinner />
+            </div>
+          ) : (
+            <MapComponent data={filteredCalls} />
+          )}
         </div>
       </main>
     </div>
