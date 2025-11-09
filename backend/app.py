@@ -104,7 +104,7 @@ def predict():
     try:
         data = request.json
         context_data = {
-        "num_ambulances": 2,
+        "num_ambulances": int(data.get("num_ambulances", 1)),
         "heatmap_data": generate_mock_calls(500)
     }
         prediction_query = data.get('prediction_query', '')

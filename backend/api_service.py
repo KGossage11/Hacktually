@@ -2,8 +2,9 @@ import requests
 import json
 import time
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 import traceback
+import pytz
 
 
 # --- API Configuration ---
@@ -16,50 +17,92 @@ MAPS_API_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 # --- Fixed Hospital Destination ---
 HOSPITAL_DESTINATION = "Mercy Medical Center Merced, 333 Mercy Ave, Merced, CA 95340"
 HOSPITAL_COORDS = {"lat": 37.339851741440135, "lng": -120.46727960338777}
+PACIFIC_TIMEZONE = pytz.timezone('America/Los_Angeles')
 
 def get_travel_time_from_coords(lat: float, lng: float) -> dict:
     """
-    Get travel time from specific coordinates to the hospital.
+    Get travel time from specific coordinates to the hospital (with full debug logging).
     """
-    if 'KEY_NOT_SET' in MAP_API_KEY:
+    print(f"[DEBUG] get_travel_time_from_coords() called with lat={lat}, lng={lng}")
+
+    # Check Maps API key
+    if 'KEY_NOT_SET' in MAP_API_KEY or not MAP_API_KEY.strip():
+        print("[ERROR] MAP_API_KEY is not set or invalid.")
         return {"error": "Maps API key is not configured."}
 
-    departure_time_iso = datetime.now().isoformat() + "Z"
+    # Prepare departure time and payload
+    currtime = datetime.now(PACIFIC_TIMEZONE)
+    futuretime = currtime + timedelta(minutes=5)
+    departure_time_iso = futuretime.isoformat()
+    print(f"[DEBUG] Departure time (ISO): {departure_time_iso}")
 
     payload = {
-        "origin": {"location": {"latLng": {"latitude": lat, "longitude": lng}}},
-        "destination": {"address": HOSPITAL_DESTINATION},
+        "origin": {
+            "location": {
+                "latLng": {"latitude": lat, "longitude": lng}
+            }
+        },
+        "destination": {
+            "location": {
+                "latLng": {
+                    "latitude": HOSPITAL_COORDS["lat"],
+                    "longitude": HOSPITAL_COORDS["lng"]
+                }
+            }
+        },
         "travelMode": "DRIVE",
         "routingPreference": "TRAFFIC_AWARE_OPTIMAL",
         "departureTime": departure_time_iso,
-        "computeAlternativeRoutes": False,
+        "computeAlternativeRoutes": False
     }
 
     headers = {
-        'Content-Type': 'application/json',
-        'X-Goog-Api-Key': MAP_API_KEY,
-        'X-Goog-FieldMask': 'routes.duration,routes.localizedValues.duration.text'
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": MAP_API_KEY,
+        "X-Goog-FieldMask": "routes.duration,routes.localizedValues.duration.text"
     }
 
-    try:
-        response = requests.post(MAPS_API_URL, headers=headers, data=json.dumps(payload), timeout=10)
-        response.raise_for_status()
-        data = response.json()
+    print(f"[DEBUG] Sending POST to {MAPS_API_URL}")
+    print(f"[DEBUG] Headers: {headers}")
+    print(f"[DEBUG] Payload: {json.dumps(payload, indent=2)}")
 
-        route = data.get('routes', [{}])[0]
-        if route:
-            duration_seconds = int(route.get('duration', '0s').replace('s', ''))
-            duration_text = route.get('localizedValues', {}).get('duration', {}).get('text', 'N/A')
-            
-            return {
-                "duration_seconds": duration_seconds,
-                "duration_text": duration_text,
-                "coordinates": {"lat": lat, "lng": lng}
-            }
-        else:
+    try:
+        response = requests.post(
+            MAPS_API_URL,
+            headers=headers,
+            data=json.dumps(payload),
+            timeout=10
+        )
+        print(f"[DEBUG] Response status: {response.status_code}")
+
+        if response.status_code != 200:
+            print(f"[ERROR] Maps API error {response.status_code}: {response.text}")
+            response.raise_for_status()
+
+        data = response.json()
+        print(f"[DEBUG] Response JSON: {json.dumps(data, indent=2)}")
+
+        route = data.get("routes", [{}])[0]
+        if not route:
+            print("[WARN] No route found in API response.")
             return {"error": "No route found."}
+
+        duration_seconds = int(route.get("duration", "0s").replace("s", ""))
+        duration_text = route.get("localizedValues", {}).get("duration", {}).get("text", "N/A")
+
+        print(f"[DEBUG] Duration parsed: {duration_seconds}s ({duration_text})")
+
+        return {
+            "duration_seconds": duration_seconds,
+            "duration_text": duration_text,
+            "coordinates": {"lat": lat, "lng": lng}
+        }
+
     except requests.exceptions.RequestException as e:
+        print(f"[ERROR] Maps API request failed: {e}")
         return {"error": f"Maps API request failed: {e}"}
+
+
 
 
 def analyze_heatmap_and_recommend(heatmap_data: list, num_ambulances: int, prediction_query: str) -> str:
