@@ -3,59 +3,34 @@ import json
 import time
 import os
 from datetime import datetime
+import traceback
+
 
 # --- API Configuration ---
-# GEMINI_API_KEY is left blank as it's automatically supplied in the canvas environment.
-GEMINI_API_KEY = ""
-# Load the single shared Maps API Key from environment variables, now explicitly named 'MAP_API_KEY'.
-MAP_API_KEY = "os.environ.get('MAP_API_KEY', 'KEY_NOT_SET_IN_ENVIRONMENT')" 
-GEMINI_MODEL_NAME = "gemini-2.5-flash-preview-09-2025"
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+MAP_API_KEY = os.environ.get('MAP_API_KEY', 'KEY_NOT_SET_IN_ENVIRONMENT')
+GEMINI_MODEL_NAME = "gemini-2.0-flash-exp"
 GEMINI_API_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL_NAME}:generateContent?key={GEMINI_API_KEY}"
 MAPS_API_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"
 
-# --- Fixed Merced Locations for Optimization ---
-# The single, fixed hospital destination where all patients are taken.
+# --- Fixed Hospital Destination ---
 HOSPITAL_DESTINATION = "Mercy Medical Center Merced, 333 Mercy Ave, Merced, CA 95340"
+HOSPITAL_COORDS = {"lat": 37.339851741440135, "lng": -120.46727960338777}
 
-# Hypothetical list of potential standby staging sites (Origin points for traffic calculation).
-POTENTIAL_STAGING_SITES = {
-    "North Campus Site": "1200 E Yosemite Ave, Merced, CA 95340",
-    "Downtown Fire Station 51": "1940 M St, Merced, CA 95340",
-    "South Fire Station 53": "323 W 18th St, Merced, CA 95340",
-    "East Side Site": "2600 G St, Merced, CA 95340"
-}
-
-# --- Default Context Data (Simulating a database retrieval of heatmaps/pop data) ---
-DEFAULT_CONTEXT_DATA = """
-Current Operational Context (Time: Afternoon Peak Traffic):
-Call Density Heatmap:
-- High risk zone 1: Near Highway 99/Yosemite Ave intersection (high volume commercial/transport).
-- High risk zone 2: Downtown core (high population density).
-- Medium risk: Area surrounding UC Merced (student population).
-- Low risk: Eastern residential areas.
-Population Density:
-- Highest in the Downtown and Southern sectors.
-- Moderate in the Northern and Western sectors.
-Available Ambulance Unit Count: 1 unit available for staging.
-"""
-
-def get_real_time_travel_time(origin_name: str, origin_address: str, destination_address: str) -> dict:
+def get_travel_time_from_coords(lat: float, lng: float) -> dict:
     """
-    Calls the Google Maps Routes API to get real-time travel time in traffic from one site 
-    to the hospital. This function calculates the travel time for a single pair (Origin -> Destination).
+    Get travel time from specific coordinates to the hospital.
     """
-    # Check if the key was successfully loaded from the environment
     if 'KEY_NOT_SET' in MAP_API_KEY:
-        return {"site": origin_name, "error": "Maps API key is not configured in the environment variables."}
+        return {"error": "Maps API key is not configured."}
 
-    # Use current time as the departure time to get true real-time traffic
     departure_time_iso = datetime.now().isoformat() + "Z"
 
     payload = {
-        "origin": {"address": origin_address},
-        "destination": {"address": destination_address},
+        "origin": {"location": {"latLng": {"latitude": lat, "longitude": lng}}},
+        "destination": {"address": HOSPITAL_DESTINATION},
         "travelMode": "DRIVE",
-        "routingPreference": "TRAFFIC_AWARE_OPTIMAL", # Essential for real-time traffic calculation
+        "routingPreference": "TRAFFIC_AWARE_OPTIMAL",
         "departureTime": departure_time_iso,
         "computeAlternativeRoutes": False,
     }
@@ -63,7 +38,6 @@ def get_real_time_travel_time(origin_name: str, origin_address: str, destination
     headers = {
         'Content-Type': 'application/json',
         'X-Goog-Api-Key': MAP_API_KEY,
-        # Request only necessary fields to reduce latency and cost
         'X-Goog-FieldMask': 'routes.duration,routes.localizedValues.duration.text'
     }
 
@@ -72,107 +46,221 @@ def get_real_time_travel_time(origin_name: str, origin_address: str, destination
         response.raise_for_status()
         data = response.json()
 
-        # Extract the primary route details
         route = data.get('routes', [{}])[0]
         if route:
-            # Duration is returned as a string like "300s". We convert it to integer seconds.
             duration_seconds = int(route.get('duration', '0s').replace('s', ''))
             duration_text = route.get('localizedValues', {}).get('duration', {}).get('text', 'N/A')
             
             return {
-                "site": origin_name,
                 "duration_seconds": duration_seconds,
                 "duration_text": duration_text,
+                "coordinates": {"lat": lat, "lng": lng}
             }
         else:
-            return {"site": origin_name, "error": "No route found."}
+            return {"error": "No route found."}
     except requests.exceptions.RequestException as e:
-        return {"site": origin_name, "error": f"Maps API request failed: {e}"}
+        return {"error": f"Maps API request failed: {e}"}
 
 
-def generate_prediction(context_data_ignored: str, prediction_query: str) -> str:
+def analyze_heatmap_and_recommend(heatmap_data: list, num_ambulances: int, prediction_query: str) -> str:
     """
-    Gathers all real-time traffic data, combines it with historical context, and calls the Gemini API.
-    Note: context_data_ignored is ignored; DEFAULT_CONTEXT_DATA is used internally.
+    Analyzes the current emergency call heatmap and recommends optimal ambulance staging locations.
+    Uses Gemini to process the spatial data and suggest coordinates.
     """
-    
-    # 1. Gather Real-Time Traffic Data for ALL staging sites
-    traffic_results = []
-    
-    # Loop through each potential site to find the current fastest route to the hospital
-    for site_name, site_address in POTENTIAL_STAGING_SITES.items():
-        result = get_real_time_travel_time(site_name, site_address, HOSPITAL_DESTINATION)
-        traffic_results.append(result)
 
-    # 2. Format Traffic Data into a clean string for the Gemini prompt
-    traffic_context = (
-        f"\n--- Real-Time Travel Times to Hospital ({HOSPITAL_DESTINATION}) at {datetime.now().strftime('%H:%M:%S')} ---\n"
-    )
+    print("\n[DEBUG] --- analyze_heatmap_and_recommend START ---")
+    print(f"[DEBUG] Heatmap data length: {len(heatmap_data)} | Ambulances: {num_ambulances}")
+    print(f"[DEBUG] Prediction query: {prediction_query[:100]}...")  # limit for readability
     
-    for result in traffic_results:
-        if result.get("error"):
-            traffic_context += f"Site: {result['site']} | STATUS: ERROR - {result['error']}\n"
-        else:
-            traffic_context += (
-                f"Site: {result['site']} | Time in Traffic: {result['duration_text']} ({result['duration_seconds']}s)\n"
-            )
-            
-    traffic_context += "----------------------------------------------------------------\n"
+    GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+    print("[DEBUG] Environment variables loaded:")
+    for k, v in os.environ.items():
+        if "GEMINI" in k.upper():
+            print(f"   {k} = {v[:6]}..." if v else f"   {k} = (empty)")
+    if not GEMINI_API_KEY:
+        print("[ERROR] Gemini API key is missing.")
+        return "Error: Gemini API key is not configured."
 
-    # 3. Combine all data for the final Gemini API call
-    # Use the internal DEFAULT_CONTEXT_DATA instead of the frontend input
-    full_prompt = (
-        f"GOAL: Recommend the single best ambulance staging site based on all context provided. "
-        f"The best site minimizes overall expected response time, considering:\n"
-        f"1. Call Density/Population (from Historical Context Data).\n"
-        f"2. Travel Time to the Hospital (from Real-Time Travel Data).\n"
-        f"Use the travel time data to break any ties or prioritize sites with faster transport times, "
-        f"even if they are slightly further from a call hotspot.\n\n"
-        
-        f"Historical and Call Density Context (Heatmaps/Population):\n{DEFAULT_CONTEXT_DATA}\n"
-        f"{traffic_context}\n"
-        f"Specific Prediction Query:\n{prediction_query}"
-    )
+    # 1. Prepare heatmap summary for Gemini
+    high_priority_calls = [call for call in heatmap_data if call.get('type') == 'HIGH']
+    low_priority_calls = [call for call in heatmap_data if call.get('type') == 'LOW']
+    print(f"[DEBUG] High-priority calls: {len(high_priority_calls)} | Low-priority calls: {len(low_priority_calls)}")
 
-    # 4. Gemini API Call Setup
-    system_prompt = (
-        "You are an expert Emergency Services Optimization Analyst for the city of Merced. "
-        "Analyze the provided historical call data, population density, and crucial real-time travel times "
-        "to the main hospital. Your final recommendation must prioritize the site that achieves the best "
-        "balance between proximity to high-risk areas (from the heatmaps) AND the fastest transport time "
-        "to the hospital. Your response MUST start with 'Recommended Staging Site: [SITE NAME]'."
-    )
+    # Calculate geographic center of high-priority calls
+    if high_priority_calls:
+        avg_lat = sum(call['lat'] for call in high_priority_calls) / len(high_priority_calls)
+        avg_lng = sum(call['lng'] for call in high_priority_calls) / len(high_priority_calls)
+        high_priority_center = f"Center: ({avg_lat:.4f}, {avg_lng:.4f})"
+    else:
+        high_priority_center = "No high-priority calls"
+    
+    # Group calls by approximate zones (simple clustering for context)
+    call_summary = f"""
+Current Emergency Call Distribution ({len(heatmap_data)} total calls):
+- High Priority Calls: {len(high_priority_calls)} ({high_priority_center})
+- Low Priority Calls: {len(low_priority_calls)}
+- Geographic Bounds: Latitude [37.20 to 37.38], Longitude [-120.58 to -120.38]
+- Hospital Location: {HOSPITAL_COORDS['lat']}, {HOSPITAL_COORDS['lng']}
+
+Sample High-Priority Call Locations (first 20):
+"""
+    for i, call in enumerate(high_priority_calls[:20]):
+        call_summary += f"  Call {i+1}: ({call['lat']:.5f}, {call['lng']:.5f})\n"
+    
+    # 2. Build the Gemini prompt
+    system_prompt = f"""You are an expert Emergency Medical Services (EMS) logistics optimizer for Merced, California.
+
+Your task is to analyze the current distribution of emergency calls and recommend the OPTIMAL coordinates for staging {num_ambulances} ambulance(s).
+
+CRITICAL REQUIREMENTS:
+1. You MUST provide EXACTLY {num_ambulances} unique staging location(s)
+2. Each location MUST be specified as precise GPS coordinates in Merced, CA
+3. Coordinates must be within bounds: Latitude [37.20 to 37.38], Longitude [-120.58 to -120.38]
+4. Your response MUST start with "RECOMMENDED STAGING LOCATIONS:" followed by a numbered list
+5. Each location must be formatted EXACTLY as: "Location N: (latitude, longitude) - Brief justification"
+6. Prioritize proximity to high-priority call clusters while maintaining good coverage
+7. Consider travel time to the hospital at {HOSPITAL_COORDS['lat']}, {HOSPITAL_COORDS['lng']}
+
+Example response format:
+RECOMMENDED STAGING LOCATIONS:
+Location 1: (37.3086, -120.4923) - Central to downtown high-priority cluster
+Location 2: (37.3512, -120.4769) - Coverage for northern residential area
+"""
+
+    full_prompt = f"""
+{call_summary}
+
+Number of Available Ambulances: {num_ambulances}
+
+Additional Context/Query: {prediction_query}
+
+Please analyze this data and recommend the optimal staging coordinates.
+"""
 
     payload = {
         "contents": [{"parts": [{"text": full_prompt}]}],
         "systemInstruction": {"parts": [{"text": system_prompt}]}
     }
 
-    headers = { 'Content-Type': 'application/json' }
+    headers = {'Content-Type': 'application/json'}
 
-    # 5. Execute API Call with Exponential Backoff
+    print("[DEBUG] Gemini API URL:", GEMINI_API_URL)
+    print("[DEBUG] Payload size:", len(json.dumps(payload)))
+
+    # 3. Execute API Call with Exponential Backoff
     max_retries = 5
     for attempt in range(max_retries):
+        print(f"[DEBUG] Attempt {attempt+1}/{max_retries}")
         try:
             response = requests.post(GEMINI_API_URL, headers=headers, data=json.dumps(payload), timeout=30)
-            
+            print(f"[DEBUG] HTTP status: {response.status_code}")
+
+
             if response.status_code == 429:
+                print("[WARN] Rate limit hit. Retrying with backoff...")
                 time.sleep((2 ** attempt) + (time.time() % 1))
                 continue
 
             response.raise_for_status()
             result = response.json()
+            print(f"[DEBUG] Raw Gemini response keys: {list(result.keys())}")
             
             candidate = result.get('candidates', [{}])[0]
             prediction_text = candidate.get('content', {}).get('parts', [{}])[0].get('text')
 
             if prediction_text:
-                return prediction_text
+                print("[DEBUG] Successfully received prediction text from Gemini.")
+                # 4. Validate and get traffic data for recommended locations
+                enhanced_response = validate_and_enhance_recommendations(prediction_text)
+                print("[DEBUG] --- analyze_heatmap_and_recommend END ---\n")
+                return enhanced_response
             else:
+                print("[ERROR] Gemini response missing text content.")
                 return "Error: Prediction content was empty or structured incorrectly."
 
         except requests.exceptions.RequestException as e:
+            print(f"[ERROR] Request failed on attempt {attempt+1}: {e}")
             time.sleep((2 ** attempt) + (time.time() % 1))
             continue
+        except Exception as e:
+            print(f"[ERROR] Unexpected error: {e}")
+            traceback.print_exc()
+            break
     
+    print("[ERROR] Maximum retries reached for Gemini API.")
+    print("[DEBUG] --- analyze_heatmap_and_recommend END ---\n")
     return "Error: Maximum API retries reached."
+
+
+def validate_and_enhance_recommendations(gemini_response: str) -> str:
+    """
+    Parse coordinates from Gemini's response and add real-time traffic validation.
+    """
+    import re
+    
+    # Extract coordinates using regex
+    coord_pattern = r'Location \d+:\s*\(([0-9.-]+),\s*([0-9.-]+)\)'
+    matches = re.findall(coord_pattern, gemini_response)
+    
+    if not matches:
+        return gemini_response + "\n\n[Note: Could not validate coordinates with traffic data]"
+    
+    enhanced_response = gemini_response + "\n\n--- REAL-TIME TRAFFIC VALIDATION ---\n"
+    
+    for i, (lat_str, lng_str) in enumerate(matches, 1):
+        try:
+            lat = float(lat_str)
+            lng = float(lng_str)
+            
+            traffic_data = get_travel_time_from_coords(lat, lng)
+            
+            if traffic_data.get("error"):
+                enhanced_response += f"\nLocation {i}: Traffic data unavailable - {traffic_data['error']}\n"
+            else:
+                enhanced_response += f"\nLocation {i} → Hospital: {traffic_data['duration_text']} in current traffic\n"
+                
+        except ValueError:
+            enhanced_response += f"\nLocation {i}: Invalid coordinates format\n"
+    
+    return enhanced_response
+
+def generate_prediction(context_data: dict, prediction_query: str) -> str:
+    print("\n[DEBUG] --- generate_prediction START ---")
+    """
+    High-level prediction function that orchestrates heatmap analysis and
+    Gemini model recommendation.
+
+    Args:
+        context_data (dict): Contains 'heatmap_data' and 'num_ambulances' fields.
+        prediction_query (str): The user query or additional context.
+
+    Returns:
+        str: Gemini's recommendation (with traffic validation).
+    """
+    try:
+        # Extract fields from context_data
+        heatmap_data = context_data.get('heatmap_data', [])
+        num_ambulances = context_data.get('num_ambulances', 1)
+        print(f"[DEBUG] Received context data: {len(heatmap_data)} calls, {num_ambulances} ambulances")
+
+
+        # Validate inputs
+        if not isinstance(heatmap_data, list):
+            return "Error: 'heatmap_data' must be a list of coordinate dictionaries."
+        if not isinstance(num_ambulances, int) or num_ambulances <= 0:
+            return "Error: 'num_ambulances' must be a positive integer."
+
+        # Call Gemini-based analysis
+        recommendation = analyze_heatmap_and_recommend(
+            heatmap_data=heatmap_data,
+            num_ambulances=num_ambulances,
+            prediction_query=prediction_query
+        )
+
+        print("[DEBUG] --- generate_prediction END ---\n")
+        return recommendation
+
+    except Exception as e:
+        print("[ERROR] Exception in generate_prediction:", e)
+        traceback.print_exc()
+        return f"Error: Failed to generate prediction ({e})"

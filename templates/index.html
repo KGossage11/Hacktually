@@ -4,150 +4,216 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>EMS Staging Optimization (Merced)</title>
-    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         body { font-family: 'Inter', sans-serif; }
-        #map { height: 500px; width: 100%; border-radius: 0.75rem; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2), 0 8px 10px -6px rgba(0,0,0,0.2); }
-        .legend-container { display: flex; justify-content: center; flex-wrap: wrap; margin-top: 1rem; gap: 1.5rem; padding: 1rem; background-color: #1f2937; border-radius: 0.75rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        .container { max-width: 1200px; }
+        #map { height: 500px; width: 100%; border-radius: 0.75rem; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2); }
         .legend-item { display: flex; align-items: center; font-size: 0.9rem; color: #d1d5db; }
         .legend-dot { width: 12px; height: 12px; border-radius: 50%; margin-right: 0.5rem; border: 1px solid #9ca3af; }
-        textarea::-webkit-scrollbar { width: 8px; }
-        textarea::-webkit-scrollbar-thumb { background-color: #4f46e5; border-radius: 4px; }
-        textarea::-webkit-scrollbar-track { background: #1f2937; }
     </style>
-    <script async defer
-        src="https://maps.googleapis.com/maps/api/js?key={{ maps_js_api_key }}&callback=initMap">
-    </script>
+    <script async defer src="https://maps.googleapis.com/maps/api/js?key={{ maps_js_api_key }}&callback=initMap"></script>
 </head>
-<body class="bg-gray-900 text-gray-100 min-h-screen font-sans">
+<body class="bg-gray-900 text-gray-100 min-h-screen">
     <div class="container mx-auto p-4 md:p-8">
         <header class="text-center mb-10">
             <h1 class="text-4xl font-extrabold text-indigo-400">Merced EMS Staging Optimizer</h1>
-            <p class="text-gray-400 mt-2 text-lg">Predictive Analytics for Ambulance Placement using Gemini API</p>
+            <p class="text-gray-400 mt-2 text-lg">AI-Powered Dynamic Ambulance Positioning</p>
         </header>
 
-        <!-- View Toggles -->
         <div class="flex justify-center mb-6">
-            <button id="map-view-btn" class="px-6 py-2 rounded-l-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition duration-200">
+            <button id="map-view-btn" 
+                class="px-6 py-2 rounded-l-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">
                 Optimization Map
             </button>
             <a href="/heatmap">
-                <button id="heatmap-view-btn" class="px-6 py-2 rounded-r-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition duration-200">
-                    View Context Data
+                <button class="px-6 py-2 rounded-r-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">
+                    View Call Heatmap
                 </button>
             </a>
         </div>
 
-        <!-- Optimization Map View -->
-        <div id="map-view">
-            <div id="map" class="mb-8"></div>
+        <div id="map"></div>
 
-            <div class="legend-container mb-8">
-                <div class="legend-item"><div class="legend-dot" style="background-color: red;"></div>Hospital (Destination)</div>
-                <div class="legend-item"><div class="legend-dot" style="background-color: blue;"></div>Potential Staging Site</div>
-                <div class="legend-item"><div class="legend-dot" style="background-color: green;"></div>Optimal Recommended Site</div>
-            </div>
-
-            <div class="bg-gray-800 p-6 rounded-xl shadow-2xl mb-8">
-                <label for="prediction-query" class="block text-xl font-bold mb-3 text-indigo-300">
-                    Enter Optimization Query:
-                </label>
-                <textarea id="prediction-query" rows="5"
-                    class="w-full bg-gray-700 text-gray-200 border border-gray-600 rounded-lg p-3 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-none"
-                    placeholder="Example: How many ambulences are currently avaliable?"></textarea>
-                <p class="text-sm text-gray-500 mt-2"></p>
-            </div>
-
-            <div class="flex flex-col items-center mb-8">
-                <button id="submit-button" 
-                    class="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xl rounded-full shadow-lg transition duration-300 ease-in-out transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed">
-                    Get Optimal Staging Recommendation
-                </button>
-
-                <div id="loading-indicator" class="mt-4 hidden flex items-center text-indigo-400 font-semibold">
-                    <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Calculating real-time traffic and generating prediction...
-                </div>
-
-                <div id="message-box" class="mt-4"></div>
-            </div>
-
-            <section class="bg-gray-800 p-6 rounded-xl shadow-2xl hidden" id="result-area">
-                <h2 class="text-2xl font-bold mb-4 text-green-400">Prediction Results</h2>
-                <div id="result-output" class="min-h-[100px] bg-gray-900 p-4 rounded-lg text-gray-300 whitespace-pre-wrap">
-                    The optimal ambulance staging site recommendation will appear here after analysis.
-                </div>
-            </section>
+        <div class="flex justify-center gap-6 my-6 p-4 bg-gray-800 rounded-lg">
+            <div class="legend-item"><div class="legend-dot" style="background-color: red;"></div>Hospital</div>
+            <div class="legend-item"><div class="legend-dot" style="background-color: green;"></div>Recommended Staging Location</div>
         </div>
 
-        <!-- Heatmap Context View -->
-        <div id="heatmap-view" class="p-6 bg-gray-800 rounded-xl shadow-2xl hidden">
-            <h2 class="text-2xl font-bold text-indigo-300 mb-4">Current Historical Context Used for Analysis</h2>
-            <p class="text-gray-400 mb-4">This data informs the expert analysis and includes key risk zones and demographic data for Merced.</p>
-            <textarea id="static-context-data" rows="15" readonly 
-                class="w-full bg-gray-900 text-gray-300 border border-gray-700 rounded-lg p-3 outline-none cursor-default resize-none"></textarea>
+        <div class="bg-gray-800 p-6 rounded-xl shadow-2xl mb-8">
+            <label class="block text-xl font-bold mb-3 text-indigo-300">Number of Available Ambulances:</label>
+            <input type="number" id="num-ambulances" min="1" max="10" value="2" 
+                class="w-full bg-gray-700 text-gray-200 border border-gray-600 rounded-lg p-3 mb-4 focus:ring-indigo-500 focus:border-indigo-500 outline-none" />
+            
+            <label class="block text-xl font-bold mb-3 text-indigo-300">Optimization Query:</label>
+            <textarea id="prediction-query" rows="4" 
+                class="w-full bg-gray-700 text-gray-200 border border-gray-600 rounded-lg p-3 focus:ring-indigo-500 focus:border-indigo-500 outline-none resize-none"
+                placeholder="Example: Where should we position ambulances to minimize average response time based on current call patterns?"></textarea>
         </div>
 
-        <footer class="mt-8 text-center text-sm text-gray-600">
-            * Map boundaries are restricted to Merced City area. All real-time traffic calculations are directed to Mercy Medical Center Merced.
-        </footer>
+        <div class="flex flex-col items-center mb-8">
+            <button id="submit-button" 
+                class="px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xl rounded-full shadow-lg transition transform hover:scale-105 disabled:opacity-50">
+                Generate Optimal Staging Locations
+            </button>
+            
+            <div id="loading-indicator" class="mt-4 hidden flex items-center text-indigo-400 font-semibold">
+                <svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                Analyzing call distribution and traffic patterns...
+            </div>
+            
+            <div id="message-box" class="mt-4"></div>
+        </div>
+        
+        <section class="bg-gray-800 p-6 rounded-xl shadow-2xl hidden" id="result-area">
+            <h2 class="text-2xl font-bold mb-4 text-green-400">AI Recommendations</h2>
+            <div id="result-output" class="bg-gray-900 p-4 rounded-lg text-gray-300 whitespace-pre-wrap"></div>
+        </section>
     </div>
 
     <script>
-        // --- Map & Prediction Logic ---
-        let map, markers = {};
-        const hospitalLocation = { lat: 37.33985, lng: -120.46728 };
-        const stagingSites = {
-            "North Campus Site": { lat: 37.3320, lng: -120.4700 },
-            "Downtown Fire Station 51": { lat: 37.3060, lng: -120.4850 },
-            "South Fire Station 53": { lat: 37.2885, lng: -120.4795 },
-            "East Side Site": { lat: 37.3000, lng: -120.4350 }
+        let map;
+        const hospitalLocation = { lat: 37.339851741440135, lng: -120.46727960338777 };
+        const markers = [];
+        let hospitalMarker;
+
+        const MERCED_BOUNDS = {
+            north: 37.40, south: 37.20,
+            west: -120.60, east: -120.30,
         };
 
         window.initMap = function() {
             map = new google.maps.Map(document.getElementById("map"), {
                 center: hospitalLocation,
-                zoom: 12
+                zoom: 12,
+                restriction: { latLngBounds: MERCED_BOUNDS, strictBounds: true },
+                minZoom: 11,
+                styles: [
+                    { featureType: "poi", stylers: [{ visibility: "off" }] },
+                    { featureType: "transit", stylers: [{ visibility: "off" }] }
+                ]
             });
-            markers['hospital'] = new google.maps.Marker({ position: hospitalLocation, map: map, title: "Hospital" });
-            for (const site in stagingSites) {
-                markers[site] = new google.maps.Marker({ position: stagingSites[site], map: map, title: site });
+            
+            hospitalMarker = new google.maps.Marker({
+                position: hospitalLocation,
+                map: map,
+                title: "Mercy Medical Center Merced",
+                icon: { url: 'http://maps.google.com/mapfiles/ms/icons/red-dot.png' }
+            });
+        }
+
+        function showMessage(message, type = 'error') {
+            const messageBox = document.getElementById('message-box');
+            messageBox.textContent = message;
+            
+            let classes = 'p-3 rounded-lg text-center font-semibold shadow-lg transition';
+            if (type === 'error') classes += ' bg-red-700 text-white';
+            else if (type === 'success') classes += ' bg-green-600 text-white';
+            else classes += ' bg-blue-600 text-white';
+            messageBox.className = classes;
+
+            setTimeout(() => {
+                messageBox.textContent = '';
+                messageBox.className = '';
+            }, 5000);
+        }
+
+        function clearRecommendedMarkers() {
+            markers.forEach(marker => marker.setMap(null));
+            markers.length = 0;
+        }
+
+        function parseAndDisplayLocations(responseText) {
+            const coordPattern = /Location \d+:\s*\(([0-9.-]+),\s*([0-9.-]+)\)/g;
+            let match;
+            const bounds = new google.maps.LatLngBounds();
+            bounds.extend(hospitalLocation);
+            
+            clearRecommendedMarkers();
+            
+            let locationNum = 1;
+            while ((match = coordPattern.exec(responseText)) !== null) {
+                const lat = parseFloat(match[1]);
+                const lng = parseFloat(match[2]);
+                
+                const marker = new google.maps.Marker({
+                    position: { lat, lng },
+                    map: map,
+                    title: `Recommended Location ${locationNum}`,
+                    label: String(locationNum),
+                    icon: { url: 'http://maps.google.com/mapfiles/ms/icons/green-dot.png' }
+                });
+                
+                markers.push(marker);
+                bounds.extend({ lat, lng });
+                locationNum++;
             }
-        };
+            
+            map.fitBounds(bounds);
+        }
+
+        async function generateOptimalLocations() {
+            const numAmbulances = parseInt(document.getElementById('num-ambulances').value);
+            const predictionQuery = document.getElementById('prediction-query').value;
+            const resultOutput = document.getElementById('result-output');
+            const submitButton = document.getElementById('submit-button');
+            const loadingIndicator = document.getElementById('loading-indicator');
+            
+            if (!predictionQuery.trim()) {
+                showMessage("Please provide an optimization query.", 'error');
+                return;
+            }
+
+            if (isNaN(numAmbulances) || numAmbulances < 1 || numAmbulances > 10) {
+                showMessage("Please enter a valid number of ambulances (1-10).", 'error');
+                return;
+            }
+
+            clearRecommendedMarkers();
+            resultOutput.innerHTML = '';
+            document.getElementById('result-area').classList.add('hidden');
+            submitButton.disabled = true;
+            loadingIndicator.classList.remove('hidden');
+
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        num_ambulances: numAmbulances,
+                        prediction_query: predictionQuery
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    resultOutput.textContent = data.prediction;
+                    document.getElementById('result-area').classList.remove('hidden');
+                    parseAndDisplayLocations(data.prediction);
+                    showMessage("Optimal locations generated successfully!", 'success');
+                } else {
+                    const errorMsg = data.error || "Unknown error occurred.";
+                    showMessage(`Error: ${errorMsg}`, 'error');
+                    resultOutput.textContent = `Error: ${errorMsg}`;
+                    document.getElementById('result-area').classList.remove('hidden');
+                }
+
+            } catch (e) {
+                showMessage(`Network error: ${e.message}`, 'error');
+                resultOutput.textContent = 'Critical error communicating with the server.';
+                document.getElementById('result-area').classList.remove('hidden');
+            } finally {
+                submitButton.disabled = false;
+                loadingIndicator.classList.add('hidden');
+            }
+        }
 
         document.addEventListener('DOMContentLoaded', () => {
-            document.getElementById('static-context-data').value = 
-                "High risk zones, population density, historical EMS calls, etc.";
-
-            const mapView = document.getElementById('map-view');
-            const heatmapView = document.getElementById('heatmap-view');
-            const mapBtn = document.getElementById('map-view-btn');
-            const heatBtn = document.getElementById('heatmap-view-btn');
-
-            mapBtn.addEventListener('click', () => {
-                mapView.classList.remove('hidden');
-                heatmapView.classList.add('hidden');
-                mapBtn.classList.add('bg-indigo-700');
-                heatBtn.classList.remove('bg-indigo-700');
-                if (map) google.maps.event.trigger(map, 'resize');
-            });
-
-            // heatBtn.addEventListener('click', () => {
-            //     mapView.classList.add('hidden');
-            //     heatmapView.classList.remove('hidden');
-            //     heatBtn.classList.add('bg-indigo-700');
-            //     mapBtn.classList.remove('bg-indigo-700');
-            // });
-
-            document.getElementById('submit-button').addEventListener('click', async () => {
-                const query = document.getElementById('prediction-query').value;
-                if (!query.trim()) return alert("Enter a query!");
-                // fetch('/predict') can be used here
-            });
+            document.getElementById('submit-button').addEventListener('click', generateOptimalLocations);
         });
     </script>
 </body>

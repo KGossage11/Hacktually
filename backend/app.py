@@ -3,6 +3,18 @@ import sys
 import random
 from flask import Flask, render_template, request, jsonify, send_from_directory
 from datetime import datetime, timedelta
+from dotenv import load_dotenv
+
+load_dotenv()
+print("[DEBUG] Startup environment check:")
+for k, v in os.environ.items():
+    if "GEMINI" in k.upper():
+        print(f"   {k} = {v[:6]}..." if v else f"   {k} = (empty)")
+
+if not os.environ.get("GEMINI_API_KEY"):
+    print("[ERROR] GEMINI_API_KEY not visible at app startup!")
+else:
+    print("[DEBUG] GEMINI_API_KEY detected.")
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import api_service
@@ -91,7 +103,10 @@ def predict():
     """Generate ambulance placement prediction."""
     try:
         data = request.json
-        context_data = data.get('context_data', '')
+        context_data = {
+        "num_ambulances": 2,
+        "heatmap_data": generate_mock_calls(500)
+    }
         prediction_query = data.get('prediction_query', '')
         
         if not prediction_query:
